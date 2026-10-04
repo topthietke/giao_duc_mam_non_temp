@@ -36,6 +36,8 @@ return [
     ],
     'gemini' => [
         'key' => env('GEMINI_API_KEY'),
+        'key_1' => env('GEMINI_API_KEY_1'),
+        'key_2' => env('GEMINI_API_KEY_2'),
         'model' => env('GEMINI_MODEL', 'gemini-2.5-pro'),
         'temperature' => (float) env('GEMINI_TEMPERATURE', 0.7),
         'max_tokens' => (int) env('GEMINI_MAX_TOKENS', 2048),

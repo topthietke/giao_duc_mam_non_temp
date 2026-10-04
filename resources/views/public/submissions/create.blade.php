@@ -12,29 +12,28 @@
             <form method="POST" action="{{ route('public.submissions.store') }}"
                 data-inspect-url="{{ route('public.submissions.inspect') }}" novalidate>
                 @csrf
-                <div class="mb-4">                    
-                    <div class="row align-items-end mb-3">
-                        <div class="col-lg-10 col-md-9 col-sm-12">
-                            <h6 class="form-label d-flex align-items-center" for="youtube_url">
-                                <i class="bi bi-youtube fs-3 text-danger"></i>                                
+                <div class="mb-4">
+                    <div class="row">
+                        <div class="col-lg-12">
+                            <label class="form-label d-flex align-items-center" for="youtube_url">
+                                <i class="bi bi-youtube fs-4 text-danger" aria-hidden="true"></i>
                                 <span class="ms-2">Liên kết YouTube</span>
-                            </h6>
+                            </label>
+                        </div>
+                    </div>
+                    <div class="row my-2">
+                        <div class="col-md-10 col-lg-10">
                             <input id="youtube_url" type="url" name="youtube_url" value="{{ old('youtube_url') }}" class="form-control @error('youtube_url') is-invalid @enderror" placeholder="https://www.youtube.com/watch?v=...">
                             @error('youtube_url')<div class="invalid-feedback">{{ $message }}</div>@enderror
                         </div>
-                        <div class="col-lg-2 col-md-3 col-sm-12">
+                        <div class="col-md-2 col-lg-2">
                             <button type="submit" class="btn btn-submit w-100 py-2">
                                 <i class="bi bi-send-check me-1"></i>
                                 Nộp bài
                             </button>
                         </div>
                     </div>
-                    <div class="row align-items-end mb-3">
-                        <div class="col-lg-12 col-md-12 col-sm-12">                          
-                            @error('youtube_url')<div class="invalid-feedback">{{ $message }}</div>@enderror
-                        </div>                        
-                    </div>
-                    <div class="row g-3">
+                    <div class="row my-2">
                         <div class="col-md-6">
                             <label class="form-label" for="student_name">Tên học sinh</label>
                             <input id="student_name" type="text" name="student_name" value="{{ old('student_name') }}"
@@ -59,7 +58,6 @@
                            @checked(old('parent_info'))>
                     <label class="form-check-label" for="parent_info">Điền thông tin phụ huynh</label>
                 </div>
-
                 <div class="mb-4" id="parent_details" @if (! old('parent_info')) hidden @endif>
                     <h2 class="h6 fw-bold text-uppercase-none mb-3">
                         <i class="bi bi-person-heart me-1"></i>Thông tin phụ huynh
@@ -100,6 +98,10 @@
 
 @push('styles')
     <style>
+        .youtube-submit-action {
+            padding-top: 2rem;
+        }
+
         .btn-submit {
             min-height: 45px;
             border: 0;
@@ -143,6 +145,12 @@
         .form-control.client-invalid:focus {
             border-color: #dc3545;
             box-shadow: 0 0 0 0.2rem rgba(220, 53, 69, 0.12);
+        }
+
+        @media (max-width: 767.98px) {
+            .youtube-submit-action {
+                padding-top: 0;
+            }
         }
     </style>
 @endpush
@@ -262,7 +270,7 @@
                 }
 
                 isInspecting = true;
-                $submitButton.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span>Đang phân tích video...');
+                $submitButton.prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1" role="status" aria-hidden="true"></span> Nộp bài ...');
 
                 $.ajax({
                     url: $form.data('inspect-url'),

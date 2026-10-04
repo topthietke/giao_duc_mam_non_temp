@@ -13,16 +13,16 @@ class GeminiFallbackTest extends TestCase
     {
         config([
             'services.gemini.key' => 'primary-key',
+            'services.gemini.key_1' => 'alt-key-1',
+            'services.gemini.key_2' => 'alt-key-2',
             'services.gemini.model' => 'gemini-2.5-flash',
         ]);
-
-        putenv('GEMINI_API_KEY_1=alt-key-1');
-        putenv('GEMINI_API_KEY_2=alt-key-2');
 
         $keys = [];
 
         Http::fake(function ($request) use (&$keys) {
-            $key = $request->query('key');
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+            $key = $query['key'] ?? null;
             $keys[] = $key;
 
             if ($key === 'primary-key') {
@@ -65,6 +65,59 @@ class GeminiFallbackTest extends TestCase
         $result = app(GeminiEvaluationService::class)->evaluate($submission);
 
         $this->assertSame(88, $result['total_score']);
-        $this->assertSame(['primary-key', 'alt-key-1'], $keys);
+        $this->assertSame(['primary-key', 'primary-key', 'primary-key', 'primary-key', 'alt-key-1'], $keys);
+    }
+
+    public function test_it_sends_youtube_video_data_with_gemini_rest_field_names_and_falls_back_after_quota(): void
+    {
+        config([
+            'services.gemini.key' => 'video-key-1',
+            'services.gemini.key_1' => 'video-key-2',
+            'services.gemini.key_2' => 'video-key-3',
+            'services.gemini.model' => 'gemini-2.5-flash',
+        ]);
+
+        $keys = [];
+
+        Http::fake(function ($request) use (&$keys) {
+            if (str_contains($request->url(), 'youtube.com/oembed')) {
+                return Http::response([
+                    'title' => 'Student speech',
+                    'author_name' => 'School channel',
+                ], 200);
+            }
+
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+            $key = $query['key'] ?? null;
+            $keys[] = $key;
+
+            if ($key === 'video-key-1') {
+                return Http::response(['error' => ['message' => 'You exceeded your current quota']], 429);
+            }
+
+            if ($key === 'video-key-2') {
+                return Http::response(['error' => ['message' => 'Invalid request']], 400);
+            }
+
+            return Http::response([
+                'steps' => [[
+                    'type' => 'model_output',
+                    'content' => [[
+                        'type' => 'text',
+                        'text' => json_encode(['title' => 'Speech', 'student_name' => 'Alex']),
+                    ]],
+                ]],
+            ], 200);
+        });
+
+        $url = 'https://www.youtube.com/watch?v=example';
+        $result = app(GeminiEvaluationService::class)->inspectYoutube($url);
+
+        $this->assertSame(['video-key-1', 'video-key-2', 'video-key-3'], $keys);
+        $this->assertSame('Alex', $result['student_name']);
+        Http::assertSent(fn ($request) => str_ends_with((string) parse_url($request->url(), PHP_URL_PATH), '/interactions')
+            && data_get($request->data(), 'input.1.type') === 'video'
+            && data_get($request->data(), 'input.1.uri') === $url
+            && data_get($request->data(), 'store') === false);
     }
 }

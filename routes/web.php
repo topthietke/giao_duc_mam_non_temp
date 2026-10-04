@@ -13,6 +13,16 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Public\PublicFeedbackController;
 use App\Http\Controllers\Public\PublicSubmissionController;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Facades\Artisan;
+
+Route::get('/jobs/{token}', function (string $token) {
+    abort_unless(hash_equals(env('CRON_TOKEN', ''), $token), 404);
+
+    Artisan::call('schedule:run');
+
+    return response(Artisan::output(), 200)->header('Content-Type', 'text/plain');
+});
+
 
 Route::prefix('nop-bai')->name('public.')->group(function () {
     Route::get('/', [PublicSubmissionController::class, 'create'])->name('submissions.create');

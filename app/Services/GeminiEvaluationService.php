@@ -34,7 +34,7 @@ class GeminiEvaluationService
         foreach ($keys as $keyIndex => $apiKey) {
             try {
                 $response = $this->requestYoutubeInspection($apiKey, $model, $youtubeUrl);
-                $rawText = data_get($response, 'candidates.0.content.parts.0.text');
+                $rawText = $this->interactionOutputText($response);
 
                 if (! is_string($rawText) || trim($rawText) === '') {
                     throw new RuntimeException('Gemini không trả về thông tin video.');
@@ -126,8 +126,8 @@ class GeminiEvaluationService
     {
         $keys = [];
 
-        foreach (['GEMINI_API_KEY', 'GEMINI_API_KEY_1', 'GEMINI_API_KEY_2'] as $envKey) {
-            $value = trim((string) env($envKey, ''));
+        foreach (['key', 'key_1', 'key_2'] as $configKey) {
+            $value = trim((string) config("services.gemini.{$configKey}", ''));
             if ($value !== '') {
                 $keys[] = $value;
             }
@@ -149,17 +149,18 @@ class GeminiEvaluationService
 
     private function failureReason(RuntimeException $exception): string
     {
-        $message = strtolower($exception?->getMessage() ?? '');
+        $message = $exception->getMessage();
+        $normalizedMessage = strtolower($message);
 
-        if (str_contains($message, '429') || str_contains($message, 'quota')) {
-            return 'hết quota';
+        if (str_contains($normalizedMessage, '429') || str_contains($normalizedMessage, 'quota')) {
+            return $message;
         }
 
-        if (str_contains($message, 'kết nối') || str_contains($message, 'timeout')) {
+        if (str_contains($normalizedMessage, 'kết nối') || str_contains($normalizedMessage, 'timeout')) {
             return 'không kết nối được';
         }
 
-        return 'lỗi API';
+        return $message;
     }
 
     /**
@@ -220,21 +221,21 @@ class GeminiEvaluationService
                 ->withQueryParameters(['key' => $apiKey])
                 ->connectTimeout(5)
                 ->timeout(60)
-                ->post("https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent", [
-                    'contents' => [[
-                        'parts' => [
-                            ['text' => 'Nghe phần tự giới thiệu ở đầu video để nhận diện chính xác tên học sinh. Chỉ trả về JSON hợp lệ với đúng hai trường: title là tiêu đề/chủ đề ngắn gọn của bài nói, student_name là tên học sinh được giới thiệu. Nếu không nghe rõ tên, dùng chuỗi "" cho student_name. Không thêm markdown.'],
-                            ['file_data' => [
-                                'mime_type' => 'video/mp4',
-                                'file_uri' => $youtubeUrl,
-                            ]],
-                        ],
-                    ]],
-                    'generationConfig' => [
-                        'temperature' => 0.2,
-                        'maxOutputTokens' => 256,
-                        'responseMimeType' => 'application/json',
+                ->post('https://generativelanguage.googleapis.com/v1beta/interactions', [
+                    'model' => $model,
+                    'input' => [
+                        ['type' => 'text', 'text' => 'Nghe phần tự giới thiệu ở đầu video để nhận diện chính xác tên học sinh. Chỉ trả về JSON hợp lệ với đúng hai trường: title là tiêu đề/chủ đề ngắn gọn của bài nói, student_name là tên học sinh được giới thiệu. Nếu không nghe rõ tên, dùng chuỗi "" cho student_name. Không thêm markdown.'],
+                        ['type' => 'video', 'uri' => $youtubeUrl],
                     ],
+                    'response_format' => [
+                        'type' => 'text',
+                        'mime_type' => 'application/json',
+                    ],
+                    'generation_config' => [
+                        'temperature' => 0.2,
+                        'max_output_tokens' => 256,
+                    ],
+                    'store' => false,
                 ]);
         } catch (Throwable $exception) {
             throw new RuntimeException('Không thể kết nối đến Gemini để phân tích video.', 0, $exception);
@@ -248,6 +249,28 @@ class GeminiEvaluationService
         }
 
         return $response->json();
+    }
+
+    /** @param array<string, mixed> $response */
+    private function interactionOutputText(array $response): ?string
+    {
+        foreach (['steps', 'output'] as $collection) {
+            foreach (data_get($response, $collection, []) as $step) {
+                if (data_get($step, 'type') !== 'model_output') {
+                    continue;
+                }
+
+                foreach (data_get($step, 'content', []) as $content) {
+                    $text = data_get($content, 'text');
+
+                    if (data_get($content, 'type') === 'text' && is_string($text)) {
+                        return $text;
+                    }
+                }
+            }
+        }
+
+        return null;
     }
 
     /** @return array{title: string, channel_title: string} */

@@ -71,6 +71,16 @@ php artisan serve
 
 Mở trình duyệt tại: **http://localhost:8000**
 
+### Chạy queue tự động
+
+Lịch Laravel chạy `queue:work` mỗi phút và tự thoát khi hàng đợi trống. Để bật scheduler trên Linux, thêm cron entry sau bằng `crontab -e`:
+
+```cron
+* * * * * cd /path/to/quiz && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Thay `/path/to/quiz` bằng đường dẫn tuyệt đối của dự án. Queue connection phải là `database`, `redis` hoặc một driver bất đồng bộ khác; `sync` sẽ chạy job ngay trong request và không dùng worker.
+
 ---
 
 ## 📁 Cấu trúc dự án
